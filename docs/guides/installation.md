@@ -44,19 +44,52 @@ Platforms: `<os>` is `linux`, `darwin` (macOS), `windows` or `freebsd`; `<arch>`
 `arm64` (Apple silicon is `darwin_arm64`). Download the zip of every platform that will run
 Terraform with your configuration, for example your laptop and your CI runners.
 
+The commands in this guide are for macOS and Linux and use these variables. Set `VERSION` to the
+release you want and `PLATFORM` to your `<os>_<arch>`, and run the commands in the same shell:
+
+```shell
+VERSION=0.1.1
+PLATFORM=darwin_arm64
+NAME="terraform-provider-accelerator_${VERSION}"
+```
+
+Download the zip, the checksums, their signature and the signing key. You can also get them in a
+browser, from the releases page and
+[`signing-key.asc`](https://github.com/ringpublishing/terraform-provider-accelerator/blob/main/signing-key.asc);
+then run the next commands in the folder you saved them in.
+
+```shell
+REPO="https://github.com/ringpublishing/terraform-provider-accelerator"
+
+curl -fsSLO "$REPO/releases/download/v${VERSION}/${NAME}_${PLATFORM}.zip"
+curl -fsSLO "$REPO/releases/download/v${VERSION}/${NAME}_SHA256SUMS"
+curl -fsSLO "$REPO/releases/download/v${VERSION}/${NAME}_SHA256SUMS.sig"
+curl -fsSLO "$REPO/raw/v${VERSION}/signing-key.asc"
+```
+
 Check the zips before you use them:
 
 ```shell
 # The checksums must match.
-shasum -a 256 --ignore-missing -c terraform-provider-accelerator_0.1.0_SHA256SUMS
+shasum -a 256 --ignore-missing -c "${NAME}_SHA256SUMS"
 
-# The checksums must be signed by the release key. Import the key once, from
-# signing-key.asc in the release repository.
+# The checksums must be signed by the release key. Import the key once.
 gpg --import signing-key.asc
-gpg --verify terraform-provider-accelerator_0.1.0_SHA256SUMS.sig terraform-provider-accelerator_0.1.0_SHA256SUMS
+gpg --verify "${NAME}_SHA256SUMS.sig" "${NAME}_SHA256SUMS"
 ```
 
 On Linux, `sha256sum --ignore-missing -c` does the same as `shasum -a 256`.
+
+`gpg` must report `Good signature from "Ring Publishing <noreply@ringpublishing.com>"` and this
+primary key fingerprint:
+
+```text
+8CF5 3931 692E 5CD4 2D13  9A72 9F2C 5FA8 AE26 27AC
+```
+
+It also warns `This key is not certified with a trusted signature!`. That is expected: it means only
+that you have not marked the key as trusted in your own keyring. If the fingerprint differs or the
+signature is bad, do not use the files.
 
 ## 3. Put the zip where Terraform looks for it
 
@@ -78,7 +111,7 @@ registry, without any configuration. Copy the zip there:
 
 ```shell
 mkdir -p ~/.terraform.d/plugins/registry.terraform.io/ringpublishing/accelerator
-cp terraform-provider-accelerator_0.1.0_darwin_arm64.zip \
+cp "${NAME}_${PLATFORM}.zip" \
   ~/.terraform.d/plugins/registry.terraform.io/ringpublishing/accelerator/
 ```
 
@@ -110,7 +143,7 @@ the folder. Every other provider still comes from the registry.
 A CI job can download the release and point Terraform at it like this (a Linux runner):
 
 ```shell
-VERSION=0.1.0
+VERSION=0.1.1
 NAME="terraform-provider-accelerator_${VERSION}"
 URL="https://github.com/ringpublishing/terraform-provider-accelerator/releases/download/v${VERSION}"
 MIRROR="$RUNNER_TEMP/terraform-mirror"
@@ -136,6 +169,9 @@ EOF
 export TF_CLI_CONFIG_FILE="$RUNNER_TEMP/terraform.rc"
 ```
 
+This checks the checksums but not their signature. To check that too, add the `gpg` commands from
+step 2, with `signing-key.asc` kept in your repository.
+
 In GitHub Actions, write the variable to `$GITHUB_ENV` instead of exporting it, so the next steps
 see it.
 
@@ -148,9 +184,13 @@ terraform init
 `terraform init` reports the provider as `(unauthenticated)`: Terraform checks signatures only for
 providers it downloads from a registry. The checks in step 2 do that job.
 
-`init` writes the checksum of your platform's zip to `.terraform.lock.hcl`. Commit that file. If
-the configuration also runs on other platforms, put their zips in the folder and record them all,
-or `terraform init` there fails with a checksum error:
+`init` writes the checksum of your platform's zip to `.terraform.lock.hcl`. Commit that file.
+
+`init` also warns `Incomplete lock file information for providers`, because the file has the checksum
+of your platform only. If the configuration runs on no other platform, ignore the warning. Otherwise
+put the zips of the other platforms in the folder and record them all, or `terraform init` there
+fails with a checksum error. Use this command, not the one the warning suggests: without
+`-fs-mirror`, Terraform looks for the provider in the registry and does not find it.
 
 ```shell
 terraform providers lock \

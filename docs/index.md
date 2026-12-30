@@ -2,14 +2,18 @@
 page_title: "Provider: Ring Accelerator"
 description: |-
   Manages Ring Accelerator configuration of one Ring Space through the Accelerator Public API https://developer.ringpublishing.com/docs/Accelerator/reference/public-api/index.html.
-  Every change is deployed to the edge before Terraform continues, which usually takes about two minutes.
+  Every change is deployed to the edge before Terraform continues, which usually takes about two minutes and sometimes more than five.
 ---
 
 # Ring Accelerator Provider
 
 Manages Ring Accelerator configuration of one Ring Space through the [Accelerator Public API](https://developer.ringpublishing.com/docs/Accelerator/reference/public-api/index.html).
 
-Every change is deployed to the edge before Terraform continues, which usually takes about two minutes.
+Every change is deployed to the edge before Terraform continues, which usually takes about two minutes and sometimes more than five.
+
+New to the provider? Follow [Getting started](guides/getting-started.md). The other guides cover
+[installing](guides/installation.md), [importing an existing site](guides/import.md) and
+[DNS zones](guides/dns.md).
 
 ## Installing
 
@@ -38,13 +42,34 @@ prerelease. To use one, pin it exactly, for example `version = "0.1.0-alpha.1"`.
 
 ## Authentication
 
-The provider signs in with the API key and secret of a Ring Management Console application that
-has access to the Accelerator module, and manages the Ring Space named by `space_uuid`. Keep the
+The provider signs in with the
+[API key and secret](https://help.ringpublishing.com/docs/ManagementConsole/howto/manage-api-keys.html)
+of a Ring Management Console application that has access to the Accelerator module, and manages the Ring Space named by `space_uuid`. Keep the
 credentials out of your configuration: set `RING_ACCELERATOR_API_KEY` and `RING_ACCELERATOR_API_SECRET` in
 the environment.
 
-To find the Space UUID, list the clients the key may use: `GET /0.9/clients` returns each one with
-its `ringSpaceUuid`. With `TF_LOG=INFO`, the provider logs the Accelerator client it resolved the
+To find the Space UUID, list the clients the key may use, with the key and secret as the user name and
+password:
+
+```shell
+curl -u "$RING_ACCELERATOR_API_KEY:$RING_ACCELERATOR_API_SECRET" \
+  https://api.accelerator.dreamlab.pl/0.9/clients
+```
+
+The Space UUID is the `ringSpaceUuid` of the client, not its `id` or `ringClientUuid`:
+
+```json
+[
+  {
+    "id": "0123456789abcdef0123456789abcdef01234567",
+    "url": "https://api.accelerator.dreamlab.pl/0.9/clients/0123456789abcdef0123456789abcdef01234567",
+    "ringClientUuid": "11111111-1111-1111-1111-111111111111",
+    "ringSpaceUuid": "00000000-0000-0000-0000-000000000000"
+  }
+]
+```
+
+Set it as `space_uuid` or in `RING_ACCELERATOR_SPACE_UUID`. With `TF_LOG=INFO`, the provider logs the Accelerator client it resolved the
 Space to.
 
 ```terraform
@@ -67,7 +92,7 @@ the vhost's `cname`, unless the domain's DNS zone is hosted in Accelerator (see 
 terraform {
   required_providers {
     accelerator = {
-      # The address may change before the first release; see Installing on the provider page.
+      # Not in the Terraform Registry yet: see Installing on the provider page.
       source = "ringpublishing/accelerator"
     }
   }
@@ -76,6 +101,13 @@ terraform {
 # A whole site: a vhost, two variants and the traffic split between them.
 resource "accelerator_vhost" "www" {
   host = "www.example.com"
+
+  # Without a certificate the site works over HTTP only. Copy the ID of one that covers
+  # this host from Server Certificates in the Accelerator panel.
+  ssl = {
+    cert          = "0123456789abcdef0123456789abcdef"
+    viewer_policy = "redirectToHttps"
+  }
 }
 
 resource "accelerator_upstream_variant" "stable" {
@@ -134,8 +166,14 @@ output "cname" {
 
 Things to know:
 
+- **HTTPS needs a certificate.** A vhost without `ssl` answers over HTTP only, and HTTPS connections
+  to it fail. The provider does not manage certificates: add one under **Server Certificates** in the
+  Accelerator panel and set its ID in `ssl.cert`. A Let's Encrypt certificate can be issued only for
+  a vhost that is already running, with its DNS domain configured in Accelerator: apply without `ssl`
+  first, create the certificate in the panel, then add `ssl` and apply again. See
+  [SSL and mTLS](https://developer.ringpublishing.com/docs/Accelerator/topics/shield-security/ssl-and-mtls.html).
 - **Every change is deployed before Terraform continues**, which usually takes about two
-  minutes per resource. Changes to a vhost, its traffic, mirroring, bot control and DNS zone
+  minutes per resource, and sometimes more than five. Changes to a vhost, its traffic, mirroring, bot control and DNS zone
   are applied one after another, because they share one version; variants are deployed in
   parallel.
 - **Timeouts.** Each create, update and delete may take 20 minutes by default; time spent waiting
@@ -180,7 +218,7 @@ Things to know:
   them in Terraform only.
 - **DNS zones own their whole record set.** `accelerator_dns_zone` removes records added outside
   Terraform. The records Accelerator adds itself (the apex A and NS, and records for vhosts and
-  sub-zones under the zone, marked `is_acc_managed` by the `accelerator_dns_zone` data source) are
+  sub-zones under the zone, marked `is_virtual` by the `accelerator_dns_zone` data source) are
   not part of that set, so an imported zone with no records plans no changes. A zone and its vhost
   are one object in Accelerator: creating a zone also creates its vhost when there is none, as the
   panel does; destroying the zone keeps the vhost, and deleting the vhost deletes the zone. To
@@ -196,32 +234,8 @@ Things to know:
 
 ## Adopting an existing configuration
 
-To bring vhosts and variants made in the Accelerator panel under Terraform, write `import` blocks
-and let Terraform generate the configuration:
-
-```terraform
-import {
-  to = accelerator_vhost.www
-  id = "www.example.com"
-}
-
-import {
-  to = accelerator_upstream_variant.stable
-  id = "www.example.com/stable"
-}
-
-import {
-  to = accelerator_vhost_traffic.www
-  id = "www.example.com"
-}
-```
-
-```shell
-terraform plan -generate-config-out=generated.tf
-```
-
-Review `generated.tf` before you apply: remove the attributes that are `null`, and replace
-literal variant names in the traffic with references.
+Terraform can import vhosts and variants made in the Accelerator panel and write their configuration
+for you: see [Importing an existing site](guides/import.md).
 
 <!-- schema generated by tfplugindocs -->
 ## Schema

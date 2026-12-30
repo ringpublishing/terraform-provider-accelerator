@@ -31,7 +31,7 @@ Accelerator's, like **Override** in the panel.
 terraform {
   required_providers {
     accelerator = {
-      # The address may change before the first release; see Installing on the provider page.
+      # Not in the Terraform Registry yet: see Installing on the provider page.
       source = "ringpublishing/accelerator"
     }
   }
@@ -74,7 +74,7 @@ reference Terraform may create the zone first; creating a zone also creates its 
 none, as the panel does, and `accelerator_vhost` then fails because the vhost already exists. If you
 do not manage the apex vhost in Terraform, set `zone = "example.com"` instead.
 
-Every change is a deployment, which usually takes about two minutes. Changes to one vhost and its
+Every change is a deployment, which usually takes about two minutes and sometimes more than five. Changes to one vhost and its
 zone are applied one after another.
 
 ## Delegating the domain
@@ -127,7 +127,8 @@ no changes. After that, change the zone in Terraform only.
 
 ## Private zones
 
-Set `private = true` to make a zone private. Leave `private` out and the zone keeps whatever it has,
+Set `private = true` to make a zone private: it then resolves only from selected internal networks,
+not from the internet. Leave `private` out and the zone keeps whatever it has,
 so an import or a records change never makes a private zone public. Creating a private zone
 together with a new vhost needs an admin key; with a Space key, create the vhost first.
 

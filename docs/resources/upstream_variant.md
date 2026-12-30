@@ -5,6 +5,7 @@ subcategory: ""
 description: |-
   An Upstream https://developer.ringpublishing.com/docs/Accelerator/topics/variant-types/upstream.html variant: serves a site from your own servers, with one primary upstream and an optional backup, and caching, proxies, redirects, rewrites, security headers, WAF and tracking scripts.
   An upstream of type dev-tunnel serves the site from a developer's machine. Its token is never stored in the Terraform state; read it in the Accelerator panel. To switch the primary upstream to or from dev-tunnel, give the variant a new name.
+  Scripts added to pages. Accelerator adds two short inline scripts, ringDataLayer and accConf, to the <head> of HTML pages, even when the variant configures no apps. A Content Security Policy that does not allow inline scripts blocks them. See Embedded applications https://developer.ringpublishing.com/docs/Accelerator/topics/cdf/embedded-applications.html.
   Terraform owns the whole variant: members this provider version does not know are kept as the API returns them.
   Deleting. The API refuses to delete a variant that traffic, an experiment, bot control, emergency or failover uses. The delete then fails and names what uses the variant. To delete one variant and move its traffic in the same apply, set lifecycle { create_before_destroy = true } on the variant, so Terraform updates accelerator_vhost_traffic first.
   Replacing. Changing host or name replaces the variant; with create_before_destroy, the new variant is created first. A replacement under the same name, of a tainted variant or with terraform apply -replace, cannot create first, because the name is still taken. To keep such a variant, run terraform untaint; to replace it, give it a new name.
@@ -17,6 +18,8 @@ description: |-
 An [Upstream](https://developer.ringpublishing.com/docs/Accelerator/topics/variant-types/upstream.html) variant: serves a site from your own servers, with one primary upstream and an optional backup, and caching, proxies, redirects, rewrites, security headers, WAF and tracking scripts.
 
 An upstream of type `dev-tunnel` serves the site from a developer's machine. Its token is never stored in the Terraform state; read it in the Accelerator panel. To switch the primary upstream to or from `dev-tunnel`, give the variant a new name.
+
+**Scripts added to pages.** Accelerator adds two short inline scripts, `ringDataLayer` and `accConf`, to the `<head>` of HTML pages, even when the variant configures no `apps`. A Content Security Policy that does not allow inline scripts blocks them. See [Embedded applications](https://developer.ringpublishing.com/docs/Accelerator/topics/cdf/embedded-applications.html).
 
 Terraform owns the whole variant: members this provider version does not know are kept as the API returns them.
 
@@ -46,6 +49,9 @@ resource "accelerator_upstream_variant" "main" {
       ]
       headers        = { host = "origin.example.net" }
       failover_codes = ["502", "503", "RESPONSE_TIMEOUT"]
+
+      # Adds a header to every response, here to show which variant answered.
+      response_headers_override = { "x-variant" = "main" }
     }
     backup = {
       type = "http"
@@ -166,13 +172,13 @@ Optional:
 - `dev_tunnel` (Attributes) The dev-tunnel block of a `dev-tunnel` upstream. API member: `devTunnel`. (see [below for nested schema](#nestedatt--upstreams--primary--dev_tunnel))
 - `failover_codes` (List of String) Origin response codes on which the request goes to the next address instead of the client: 403, 404, 429, 500, 502, 503, 504 or "RESPONSE_TIMEOUT". API member: `failoverCodes`.
 - `force_up` (Boolean) Turns off health checks of these addresses (**Skip healthcheck** in the panel). API member: `forceUp`.
-- `headers` (Map of String) Sent to the origin, for example `host` to override the Host header. The API requires them (`{}` allowed) for network upstreams; the Terraform provider sends `{}` when none are set. API member: `headers`.
+- `headers` (Map of String) Sent to the origin, for example `host` to override the Host header, which is the vhost name by default. Over HTTPS the Host header is also the server name (SNI), so set `host` when the origin expects its own name. The API requires them (`{}` allowed) for network upstreams; the Terraform provider sends `{}` when none are set. API member: `headers`.
 - `ips` (Attributes List) The addresses, 1–30. Required for network upstreams; not allowed for dev-tunnel. API member: `ips`. (see [below for nested schema](#nestedatt--upstreams--primary--ips))
 - `limits` (Attributes) Rate-limit requests to the origin. API member: `limits`. (see [below for nested schema](#nestedatt--upstreams--primary--limits))
 - `protocol` (String) "http" or "https" (forces HTTPS to the origin). API member: `protocol`.
 - `response_headers_override` (Map of String) Sets or, with a null value, removes headers of the origin's responses before they reach the client. API member: `responseHeadersOverride`.
 - `sticky` (Boolean) Turns on sticky load balancing over the addresses. API member: `sticky`.
-- `strict_ssl` (Boolean) Validates the origin's certificate. Without it, HTTPS to the origin accepts self-signed certificates. API member: `strictSSL`.
+- `strict_ssl` (Boolean) Validates the origin's certificate, which must match the Host header sent to the origin. Without it, HTTPS to the origin accepts self-signed certificates. API member: `strictSSL`.
 - `timeout` (Number) How long, in milliseconds (50–60000), to wait for the response headers before trying the next address. When not set, Accelerator waits 8000 ms (https://developer.ringpublishing.com/docs/Accelerator/topics/variant-types/upstream.html); the API does not return the value it uses. API member: `timeout`.
 
 <a id="nestedatt--upstreams--primary--authorization"></a>
@@ -260,13 +266,13 @@ Optional:
 - `dev_tunnel` (Attributes) The dev-tunnel block of a `dev-tunnel` upstream. API member: `devTunnel`. (see [below for nested schema](#nestedatt--upstreams--backup--dev_tunnel))
 - `failover_codes` (List of String) Origin response codes on which the request goes to the next address instead of the client: 403, 404, 429, 500, 502, 503, 504 or "RESPONSE_TIMEOUT". API member: `failoverCodes`.
 - `force_up` (Boolean) Turns off health checks of these addresses (**Skip healthcheck** in the panel). API member: `forceUp`.
-- `headers` (Map of String) Sent to the origin, for example `host` to override the Host header. The API requires them (`{}` allowed) for network upstreams; the Terraform provider sends `{}` when none are set. API member: `headers`.
+- `headers` (Map of String) Sent to the origin, for example `host` to override the Host header, which is the vhost name by default. Over HTTPS the Host header is also the server name (SNI), so set `host` when the origin expects its own name. The API requires them (`{}` allowed) for network upstreams; the Terraform provider sends `{}` when none are set. API member: `headers`.
 - `ips` (Attributes List) The addresses, 1–30. Required for network upstreams; not allowed for dev-tunnel. API member: `ips`. (see [below for nested schema](#nestedatt--upstreams--backup--ips))
 - `limits` (Attributes) Rate-limit requests to the origin. API member: `limits`. (see [below for nested schema](#nestedatt--upstreams--backup--limits))
 - `protocol` (String) "http" or "https" (forces HTTPS to the origin). API member: `protocol`.
 - `response_headers_override` (Map of String) Sets or, with a null value, removes headers of the origin's responses before they reach the client. API member: `responseHeadersOverride`.
 - `sticky` (Boolean) Turns on sticky load balancing over the addresses. API member: `sticky`.
-- `strict_ssl` (Boolean) Validates the origin's certificate. Without it, HTTPS to the origin accepts self-signed certificates. API member: `strictSSL`.
+- `strict_ssl` (Boolean) Validates the origin's certificate, which must match the Host header sent to the origin. Without it, HTTPS to the origin accepts self-signed certificates. API member: `strictSSL`.
 - `timeout` (Number) How long, in milliseconds (50–60000), to wait for the response headers before trying the next address. When not set, Accelerator waits 8000 ms (https://developer.ringpublishing.com/docs/Accelerator/topics/variant-types/upstream.html); the API does not return the value it uses. API member: `timeout`.
 
 <a id="nestedatt--upstreams--backup--authorization"></a>

@@ -13,6 +13,7 @@ code.
   Registry yet, so Terraform installs it from a folder on your machine or CI runner.
 - **Use:** [provider documentation](docs/index.md), with a page for each
   [resource](docs/resources) and [data source](docs/data-sources), and [guides](docs/guides).
+- **Changes:** [changelog](CHANGELOG.md), also in the description of each release.
 
 The provider needs Terraform 1.11 or later, or OpenTofu 1.11 or later.
 

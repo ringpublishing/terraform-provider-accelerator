@@ -61,9 +61,9 @@ resource "accelerator_vhost" "shop" {
 ### Optional
 
 - `collapsed_forwarding` (Boolean) Whether identical requests that arrive at the same time are merged into one request to the upstream. Leave it out to remove the setting from the vhost.
-- `endpoint_type` (String) How the vhost is reached: `public`, `private`, `vpn` or `direct-connect`. When not set, the API chooses: `private` for domains that are private by default or under a private zone, otherwise `public`. Removing it from the configuration keeps the current value; set the value you want instead. So a private vhost stays private when `endpoint_type` is left out, and to make a vhost public or private you must set it.
-- `segmentation_type` (String) How users are split between variants: `COOKIE` (the default) or `IP`. The API does not store `COOKIE`, so it reads back as not set; both mean the same. After an import, the first plan shows it changing to `COOKIE`; applying that changes nothing. Changing it moves users between variants.
-- `ssl` (Attributes) The vhost's TLS configuration. Leave it out to serve the vhost without a certificate of its own; removing it removes the TLS configuration. (see [below for nested schema](#nestedatt--ssl))
+- `endpoint_type` (String) How the vhost is reached: `public` from the internet, `private` by applications in a private network, `vpn` only by employees on the VPN, or `direct-connect` over a Direct Connect network link. Most vhosts are `public`; the other types are available to selected clients only. When not set, the API chooses: `private` for domains that are private by default or under a private zone, otherwise `public`. Removing it from the configuration keeps the current value; set the value you want instead. So a private vhost stays private when `endpoint_type` is left out, and to make a vhost public or private you must set it.
+- `segmentation_type` (String) How users are split between variants: `COOKIE` (the default) or `IP`. The API does not store `COOKIE`, so it reads back as not set; both mean the same. If you set `COOKIE` after an import, the plan shows it being added; applying that changes nothing. Changing it moves users between variants.
+- `ssl` (Attributes) The vhost's TLS configuration. Leave it out to serve the vhost over HTTP only (HTTPS connections to it fail); removing it removes the TLS configuration. (see [below for nested schema](#nestedatt--ssl))
 - `timeouts` (Block, Optional) (see [below for nested schema](#nestedblock--timeouts))
 
 ### Read-Only

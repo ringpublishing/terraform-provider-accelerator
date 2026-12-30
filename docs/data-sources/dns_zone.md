@@ -45,7 +45,7 @@ Read-Only:
 
 - `comment` (String) The record's note, when set.
 - `data` (String) The value; null for most records Accelerator adds.
-- `is_acc_managed` (Boolean) Whether the record points the zone's apex at Accelerator: the apex `A` and `NS` records, which have no `data`. They are also virtual.
+- `is_acc_managed` (Boolean) Whether the record points at Accelerator: the apex `A` and `NS`, `NS` for sub-zones and `A` for vhosts under the zone. They have no `data`. They are also virtual; wildcard copies are only virtual.
 - `is_virtual` (Boolean) Whether Accelerator adds the record itself when the zone is read: the apex `A` and `NS`, `NS` for sub-zones, `A` for vhosts under the zone, and wildcard copies. These are not stored, and `accelerator_dns_zone` does not manage them.
 - `label` (String) The name relative to the zone; `""` is the apex.
 - `ttl` (Number) Time to live in seconds, when set.

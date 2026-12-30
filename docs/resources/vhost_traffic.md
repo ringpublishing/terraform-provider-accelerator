@@ -5,6 +5,7 @@ subcategory: ""
 description: |-
   How a vhost's users are split over its variants.
   Each user falls into one of 100 segments. Entries take segments in list order, so the first entry with share = 30 serves segments 0–29. Reordering the list moves users between variants.
+  By default a user's segment is kept for a year in the cookies acc_segment (the segment number) and acc_segment_ts; a request that lacks either counts as a new user. With segmentation_type = "IP" on the vhost, the segment comes from the IP address instead. Getting started ../guides/getting-started.md#4-roll-out-a-new-variant shows how to check a split.
   A variant must exist and be deployed before it can get traffic: reference the variant resource's name, so Terraform creates it first. Development variants (is_development = true) and Periodic Static Snapshot variants (accelerator_periodic_static_snapshot_variant) cannot get traffic.
   Deleting. Deleting this resource empties the vhost's traffic and waits for that deployment, so its variants can then be deleted: the API refuses to delete a variant that is in traffic. A vhost without traffic answers 404 until traffic is set again. The API refuses to empty the traffic while the vhost has experiments.
   Terraform refuses to change traffic while emergency or failover traffic is active.
@@ -15,6 +16,8 @@ description: |-
 How a vhost's users are split over its variants.
 
 Each user falls into one of 100 segments. Entries take segments in list order, so the first entry with `share = 30` serves segments 0–29. Reordering the list moves users between variants.
+
+By default a user's segment is kept for a year in the cookies `acc_segment` (the segment number) and `acc_segment_ts`; a request that lacks either counts as a new user. With `segmentation_type = "IP"` on the vhost, the segment comes from the IP address instead. [Getting started](../guides/getting-started.md#4-roll-out-a-new-variant) shows how to check a split.
 
 A variant must exist and be deployed before it can get traffic: reference the variant resource's `name`, so Terraform creates it first. Development variants (`is_development = true`) and Periodic Static Snapshot variants (`accelerator_periodic_static_snapshot_variant`) cannot get traffic.
 
